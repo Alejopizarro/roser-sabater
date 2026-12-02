@@ -36,7 +36,13 @@ export function AnimatedCircle({
       viewport={{ once: true, margin: "0px" }}
       transition={{ duration: 1.8, delay, ease }}
     >
-      <Image src={src} alt={alt} fill sizes="300px" className={imageClassName} />
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes="300px"
+        className={imageClassName}
+      />
     </motion.div>
   );
 }
@@ -446,7 +452,7 @@ export function TestimonialImage() {
       transition={{ duration: 1.8, delay: 0.55, ease }}
     >
       <Image
-        src="/dicen-de-mi.png"
+        src="/sentirme-segura.jpg"
         sizes="(min-width: 768px) 208px, 100vw"
         alt="Tratamiento fisioterapia"
         fill
