@@ -141,6 +141,7 @@ export function TestimonialCarousel() {
           style={{
             display: "flex",
             width: `${TOTAL * 100}%`,
+            touchAction: "pan-y",
             transform: `translateX(calc(-${(current / TOTAL) * 100}% + ${dragOffset / TOTAL}px))`,
             transition: isDragging
               ? "none"
