@@ -87,23 +87,39 @@ const LONG_TEXT = 260;
 
 export function TestimonialCarousel() {
   const [current, setCurrent] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
   const startX = useRef(0);
+  const startScroll = useRef(0);
   const didDrag = useRef(false);
 
   const goTo = (i: number) => {
-    setCurrent(Math.max(0, Math.min(i, TOTAL - 1)));
+    const el = trackRef.current;
+    if (!el) return;
+    const index = Math.max(0, Math.min(i, TOTAL - 1));
+    el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
+    setCurrent(index);
   };
 
+  // En mobile el deslizamiento es scroll nativo; aquí solo sincronizamos los dots
+  const onScroll = () => {
+    const el = trackRef.current;
+    if (!el || isDragging) return;
+    const index = Math.round(el.scrollLeft / el.clientWidth);
+    if (index !== current) setCurrent(index);
+  };
+
+  // Arrastre con ratón (desktop). El táctil lo gestiona el navegador.
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !trackRef.current) return;
     setIsDragging(true);
     didDrag.current = false;
     startX.current = e.clientX;
+    startScroll.current = trackRef.current.scrollLeft;
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
+    if (!isDragging || !trackRef.current) return;
     const delta = e.clientX - startX.current;
     if (!didDrag.current && Math.abs(delta) > 5) {
       didDrag.current = true;
@@ -111,15 +127,16 @@ export function TestimonialCarousel() {
       // para no robar los clics de los enlaces
       e.currentTarget.setPointerCapture(e.pointerId);
     }
-    setDragOffset(delta);
+    trackRef.current.scrollLeft = startScroll.current - delta;
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
     setIsDragging(false);
-    if (dragOffset < -DRAG_THRESHOLD) goTo(current + 1);
-    else if (dragOffset > DRAG_THRESHOLD) goTo(current - 1);
-    setDragOffset(0);
+    const delta = e.clientX - startX.current;
+    if (delta < -DRAG_THRESHOLD) goTo(current + 1);
+    else if (delta > DRAG_THRESHOLD) goTo(current - 1);
+    else goTo(current);
   };
 
   const preventLinkClick = (e: React.MouseEvent) => {
@@ -135,77 +152,69 @@ export function TestimonialCarousel() {
       transition={{ duration: 1.8, delay: 1.2, ease }}
     >
       {/* Sliding track */}
-      <div className="overflow-hidden">
-        <div
-          className={isDragging ? "cursor-grabbing" : "cursor-grab"}
-          style={{
-            display: "flex",
-            width: `${TOTAL * 100}%`,
-            touchAction: "pan-y",
-            transform: `translateX(calc(-${(current / TOTAL) * 100}% + ${dragOffset / TOTAL}px))`,
-            transition: isDragging
-              ? "none"
-              : "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
-          }}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onPointerLeave={onPointerUp}
-        >
-          {TESTIMONIALS.map((t, i) => (
-            <div
-              key={i}
-              style={{ width: `${100 / TOTAL}%` }}
-              className="flex flex-col gap-5 pr-6"
-            >
-              <p className="text-sm text-stone-700 line-clamp-6">
-                {t.text}
-              </p>
-              {t.text.length > LONG_TEXT && t.href && (
-                <Link
-                  href={t.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  draggable={false}
-                  className="w-fit text-sm text-stone-700 underline text-left -mt-3"
-                >
-                  ver más
-                </Link>
+      <div
+        ref={trackRef}
+        className={`flex overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          isDragging ? "cursor-grabbing" : "cursor-grab snap-x snap-mandatory"
+        }`}
+        onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onPointerLeave={onPointerUp}
+      >
+        {TESTIMONIALS.map((t, i) => (
+          <div
+            key={i}
+            className="w-full shrink-0 snap-start flex flex-col gap-5 pr-6"
+          >
+            <p className="text-sm text-stone-700 line-clamp-6">
+              {t.text}
+            </p>
+            {t.text.length > LONG_TEXT && t.href && (
+              <Link
+                href={t.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onPointerDown={(e) => e.stopPropagation()}
+                draggable={false}
+                className="w-fit text-sm text-stone-700 underline text-left -mt-3"
+              >
+                ver más
+              </Link>
+            )}
+            <div>
+              {t.href ? (
+                <>
+                  <Link
+                    href={t.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={preventLinkClick}
+                    className="text-sm font-medium text-stone-800 hover:underline"
+                  >
+                    {t.name}
+                  </Link>
+                  <Link
+                    href={t.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={preventLinkClick}
+                    className="block text-[12px] text-stone-500 hover:underline"
+                  >
+                    {t.service}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-stone-800">{t.name}</p>
+                  <p className="text-[12px] text-stone-500">{t.service}</p>
+                </>
               )}
-              <div>
-                {t.href ? (
-                  <>
-                    <Link
-                      href={t.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={preventLinkClick}
-                      className="text-sm font-medium text-stone-800 hover:underline"
-                    >
-                      {t.name}
-                    </Link>
-                    <Link
-                      href={t.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={preventLinkClick}
-                      className="block text-[12px] text-stone-500 hover:underline"
-                    >
-                      {t.service}
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm font-medium text-stone-800">{t.name}</p>
-                    <p className="text-[12px] text-stone-500">{t.service}</p>
-                  </>
-                )}
-              </div>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
 
       {/* Dots */}
